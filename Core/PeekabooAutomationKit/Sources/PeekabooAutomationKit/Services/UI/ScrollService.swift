@@ -212,6 +212,27 @@ public final class ScrollService {
                             pages: Self.actionScrollPages(amount: request.amount, strategy: strategy),
                             scrollBarScope: request.point == nil ? .targetDescendants : .explicitOwner)
                     } catch let error as ActionInputError {
+                        // Background-only Chromium/Electron: wheel events are dropped, so reveal the
+                        // content just past the scroll container's edge through accessibility.
+                        if case .unsupported = error,
+                           let exactWindow = captureReceipt.exactWindow,
+                           let point = request.point
+                        {
+                            let moved = ChromiumRevealScroll.scroll(
+                                pid: exactWindow.identity.ownerProcessIdentifier,
+                                at: point,
+                                direction: request.direction,
+                                units: Self.actionScrollPages(amount: request.amount, strategy: strategy))
+                            if moved > 0 {
+                                return UIInputExecutionResult.Action(
+                                    outcome: .dispatchedUnverified(
+                                        delivery: .init(mechanism: .accessibilityAction, mode: .background),
+                                        evidence: .deliveryAccepted),
+                                    actionName: "AXScrollToVisible",
+                                    anchorPoint: point,
+                                    elementRole: nil)
+                            }
+                        }
                         guard case .unsupported = error,
                               let exactWindow = captureReceipt.exactWindow,
                               let point = Self.windowRoutedWheelPoint(
