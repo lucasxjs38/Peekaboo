@@ -108,22 +108,14 @@ struct TypeCommand: ActionOutputFormattable, ErrorHandlingCommand, OutputFormatt
                 try Task.checkCancellation()
                 throw self.preDispatchActionError(for: error, reason: .targetUnavailable)
             }
-            var deliveryTarget: UIAutomationTarget
+            let deliveryTarget: UIAutomationTarget
             do {
                 deliveryTarget = try await self.pinningCurrentFocusedElement(on: backgroundTarget) ?? .foreground
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 try Task.checkCancellation()
-                if let fallback = KeyboardDeliverySupport.processKeyboardFallback(for: backgroundTarget, after: error) {
-                    // Chromium/Electron windows that do not hold the application keyboard focus
-                    // report no accessibility focused element, yet per-PID key events still reach
-                    // their own web focus. Accept the dispatched delivery in background-only mode.
-                    deliveryTarget = fallback
-                    self.acceptDispatched = true
-                } else {
-                    throw self.preDispatchActionError(for: error, reason: .targetUnavailable)
-                }
+                throw self.preDispatchActionError(for: error, reason: .targetUnavailable)
             }
             let result = try await SnapshotMutationCoordinator.perform(
                 snapshotId: observation.snapshotId,

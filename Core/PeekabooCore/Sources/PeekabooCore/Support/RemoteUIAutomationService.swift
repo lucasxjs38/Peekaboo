@@ -203,7 +203,20 @@ public class RemoteUIAutomationService: DetectElementsRequestTimeoutAdjusting, T
         return max(defaultTimeout, accessibilityTimeoutSeconds + completionGrace)
     }
 
+    /// Background-only mode is an invocation-wide ceiling owned by the caller. A Bridge host can
+    /// run without the same environment, so foreground forwarding is refused before the request
+    /// leaves this process.
+    func requireBackgroundOnlyForegroundRefusal() throws {
+        guard BackgroundOnlyPolicy.isEnabled else { return }
+        throw DesktopActionFailure.preDispatchRefusal(
+            route: .bridge,
+            reason: .operationUnsupported,
+            message: BackgroundOnlyPolicy.refusalMessage,
+            hint: BackgroundOnlyPolicy.refusalHint)
+    }
+
     public func click(target: ClickTarget, clickType: ClickType, snapshotId: String?) async throws {
+        try self.requireBackgroundOnlyForegroundRefusal()
         do {
             try await self.client.click(target: target, clickType: clickType, snapshotId: snapshotId)
         } catch let envelope as PeekabooBridgeErrorEnvelope {
@@ -357,6 +370,7 @@ public class RemoteUIAutomationService: DetectElementsRequestTimeoutAdjusting, T
         typingDelay: Int,
         snapshotId: String?) async throws
     {
+        try self.requireBackgroundOnlyForegroundRefusal()
         do {
             try await self.client.type(
                 text: text,
@@ -374,6 +388,7 @@ public class RemoteUIAutomationService: DetectElementsRequestTimeoutAdjusting, T
         cadence: TypingCadence,
         snapshotId: String?) async throws -> TypeResult
     {
+        try self.requireBackgroundOnlyForegroundRefusal()
         do {
             return try await self.client.typeActions(actions, cadence: cadence, snapshotId: snapshotId)
         } catch let envelope as PeekabooBridgeErrorEnvelope {
@@ -427,6 +442,9 @@ public class RemoteUIAutomationService: DetectElementsRequestTimeoutAdjusting, T
     }
 
     public func scroll(_ request: ScrollRequest) async throws {
+        if request.foreground {
+            try self.requireBackgroundOnlyForegroundRefusal()
+        }
         try self.validateScrollCapabilities(request)
         do {
             try await self.client.scroll(request)
@@ -454,6 +472,7 @@ public class RemoteUIAutomationService: DetectElementsRequestTimeoutAdjusting, T
     }
 
     public func hotkey(keys: String, holdDuration: Int) async throws {
+        try self.requireBackgroundOnlyForegroundRefusal()
         try await self.client.hotkey(keys: keys, holdDuration: holdDuration)
     }
 
@@ -581,6 +600,7 @@ public class RemoteUIAutomationService: DetectElementsRequestTimeoutAdjusting, T
         steps: Int,
         profile: MouseMovementProfile) async throws
     {
+        try self.requireBackgroundOnlyForegroundRefusal()
         try await self.client.swipe(from: from, to: to, duration: duration, steps: steps, profile: profile)
     }
 

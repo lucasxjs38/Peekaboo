@@ -249,6 +249,14 @@ func ensureFocused(
     guard options.autoFocus else {
         return UIAutomationActionResult(payload: (), outcome: nil)
     }
+    // Foreground focus setup activates or raises the target; refuse before touching focus, not
+    // only when the synthetic input leaf is finally reached.
+    if BackgroundOnlyPolicy.isEnabled {
+        throw DesktopActionFailure.preDispatchRefusal(
+            reason: .operationUnsupported,
+            message: BackgroundOnlyPolicy.refusalMessage,
+            hint: BackgroundOnlyPolicy.refusalHint)
+    }
 
     let snapshot = if let snapshotId {
         try await services.snapshots.getUIAutomationSnapshot(snapshotId: snapshotId)

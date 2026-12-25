@@ -10,6 +10,7 @@ UIAutomationGlobalPointerActionResultProviding {
         _ request: ForegroundModifierClickRequest) async throws
         -> UIAutomationActionResult<ForegroundModifierClickResult>
     {
+        try self.requireBackgroundOnlyForegroundRefusal()
         guard self.supportsForegroundModifierClick else {
             throw PeekabooError.serviceUnavailable(
                 self.foregroundModifierClickUnavailableReason ??
@@ -38,7 +39,8 @@ UIAutomationGlobalPointerActionResultProviding {
         clickType: ClickType,
         snapshotId: String?) async throws -> UIAutomationActionResult<Void>
     {
-        try await self.remoteAction(snapshotId: snapshotId) {
+        try self.requireBackgroundOnlyForegroundRefusal()
+        return try await self.remoteAction(snapshotId: snapshotId) {
             try await self.client.clickWithOutcome(
                 target: target,
                 clickType: clickType,
@@ -154,7 +156,8 @@ UIAutomationGlobalPointerActionResultProviding {
         typingDelay: Int,
         snapshotId: String?) async throws -> UIAutomationActionResult<Void>
     {
-        try await self.remoteAction(snapshotId: snapshotId) {
+        try self.requireBackgroundOnlyForegroundRefusal()
+        return try await self.remoteAction(snapshotId: snapshotId) {
             try await self.client.typeWithOutcome(
                 text: text,
                 target: target,
@@ -169,7 +172,8 @@ UIAutomationGlobalPointerActionResultProviding {
         cadence: TypingCadence,
         snapshotId: String?) async throws -> UIAutomationActionResult<TypeResult>
     {
-        try await self.remoteAction(snapshotId: snapshotId) {
+        try self.requireBackgroundOnlyForegroundRefusal()
+        return try await self.remoteAction(snapshotId: snapshotId) {
             try await self.client.typeActionsWithOutcome(
                 actions,
                 cadence: cadence,
@@ -249,6 +253,9 @@ UIAutomationGlobalPointerActionResultProviding {
     }
 
     public func scrollWithOutcome(_ request: ScrollRequest) async throws -> UIAutomationActionResult<Void> {
+        if request.foreground {
+            try self.requireBackgroundOnlyForegroundRefusal()
+        }
         try self.validateScrollCapabilities(request)
         return try await self.remoteAction(snapshotId: request.snapshotId) {
             try await self.client.scrollWithOutcome(request)
@@ -256,7 +263,8 @@ UIAutomationGlobalPointerActionResultProviding {
     }
 
     public func dragWithOutcome(_ request: DragOperationRequest) async throws -> UIAutomationActionResult<Void> {
-        try await self.remoteAction(snapshotId: nil) {
+        try self.requireBackgroundOnlyForegroundRefusal()
+        return try await self.remoteAction(snapshotId: nil) {
             try await self.client.dragWithOutcome(PeekabooBridgeDragRequest(request))
         }
     }
@@ -267,7 +275,8 @@ UIAutomationGlobalPointerActionResultProviding {
         steps: Int,
         profile: MouseMovementProfile) async throws -> UIAutomationActionResult<Void>
     {
-        try await self.remoteAction(snapshotId: nil) {
+        try self.requireBackgroundOnlyForegroundRefusal()
+        return try await self.remoteAction(snapshotId: nil) {
             try await self.client.moveMouseWithOutcome(
                 to: to,
                 duration: duration,
@@ -280,7 +289,8 @@ UIAutomationGlobalPointerActionResultProviding {
         keys: String,
         holdDuration: Int) async throws -> UIAutomationActionResult<Void>
     {
-        try await self.remoteAction(snapshotId: nil) {
+        try self.requireBackgroundOnlyForegroundRefusal()
+        return try await self.remoteAction(snapshotId: nil) {
             try await self.client.hotkeyWithOutcome(keys: keys, holdDuration: holdDuration)
         }
     }
