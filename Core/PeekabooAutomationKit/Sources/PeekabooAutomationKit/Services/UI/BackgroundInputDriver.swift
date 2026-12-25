@@ -1653,6 +1653,30 @@ extension BackgroundInputDriver {
 
         let candidates = self.hitTestCandidates(at: point, targetProcessIdentifier: targetProcessIdentifier)
         guard let resolved = Self.positionalClickTarget(inCandidates: candidates, at: point, button: button) else {
+            // Background-only mode: a Chromium/Electron window whose hit-test leaf exposes no
+            // press action can still be clicked by letting the app's AppKit believe it is active
+            // for one window-stamped gesture, then restoring the deactivated state.
+            if BackgroundOnlyPolicy.isEnabled,
+               button == .left,
+               count == 1,
+               let targetWindowID,
+               let expectedWindowIdentity,
+               let expectedWindowBounds,
+               expectedWindowIdentity.windowID == Int(targetWindowID),
+               expectedWindowIdentity.ownerProcessIdentifier == targetProcessIdentifier,
+               SystemIdentityResolver.validateWindowMutationIdentity(
+                   expectedWindowIdentity,
+                   expectedBounds: expectedWindowBounds),
+               ChromiumBackgroundInput.click(
+                   at: point,
+                   windowID: targetWindowID,
+                   windowBounds: expectedWindowBounds,
+                   targetProcessIdentifier: targetProcessIdentifier)
+            {
+                return .dispatchedUnverified(
+                    delivery: .init(mechanism: .windowTargetedEvents, mode: .background),
+                    evidence: .deliveryAccepted)
+            }
             throw PeekabooError.serviceUnavailable(
                 Self.noActionableElementMessage(at: point, targetProcessIdentifier: targetProcessIdentifier))
         }

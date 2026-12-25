@@ -90,9 +90,20 @@ captures the background 小码王 window (90 elements + screenshot) without
 changing the frontmost app; a background click on 小码王's 月榜 tab switched the
 leaderboard without activation or pointer movement.
 
-Known limitation: Electron apps (小码王, WeChat) accept neither AXPress on
-their custom widgets nor window-routed events while in the background;
-`AXEnhancedUserInterface` is already enabled. Background-only keyboard input
-for Electron remains unsolved: Chromium web text controls accept
-`AXSetValue` without applying it, and a background Chromium window reports no
-focused AX element, so exact-window keyboard delivery is refused.
+Chromium/Electron background input (background-only mode): when the AX hit-test
+at a background click point finds no pressable element, `ChromiumBackgroundInput`
+posts an AppKit application-activated record (`SLPSPostEventRecordTo`,
+`NSEventTypeAppKitDefined` subtype 1) to the target process only — its AppKit
+believes it is active, WindowServer's front process is unchanged — then posts
+the Chromium click recipe to the pid (mouseMoved, off-screen primer down/up,
+target down/up; window-number fields 51/91/92, gesture 58, phase 0, subtype 7,
+window-local point via `CGEventSetWindowLocation`), and finally posts the
+deactivated record. Verified live in Chrome: a background `click --at` then
+`type --pid <pid> --accept-dispatched` reached the web input while Safari
+stayed frontmost. This mirrors the approach CUA's cua-driver documents.
+
+Remaining limitation: Chromium web text controls accept `AXSetValue` without
+applying it, and a background Chromium window reports no focused AX element, so
+exact-window keyboard delivery is still refused; background typing into the now
+focused field uses the process-targeted path (`type --pid <pid>
+--accept-dispatched`). VS Code's canvas editor exposes no text control at all.
